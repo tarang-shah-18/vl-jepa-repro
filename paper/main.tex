@@ -1,0 +1,319 @@
+% ------------------------------------------------------------------------
+% IEEE Conference format paper (IEEEtran, 2-column).
+%
+% Compile (4 passes):
+%   pdflatex main; bibtex main; pdflatex main; pdflatex main
+% Or just upload this folder to Overleaf (Template: IEEEtran).
+%
+% Status: WORKING SKELETON. Results/tables in Sections V-VI are placeholders
+% to be filled from runtime/*/train_log.csv after the Colab runs.
+% ------------------------------------------------------------------------
+\documentclass[conference]{IEEEtran}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{cite}
+
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+
+% IEEEtran prefers \IEEEraisesectionheading; keep default 2-col layout.
+\begin{document}
+
+\title{VL-JEPA@Scale-Down: Reproducing Latent-Space Text Prediction for
+Vision--Language Models on Commodity Hardware}
+
+\author{\IEEEauthorblockN{Tarang Shah}
+\IEEEauthorblockA{
+  \textit{Independent Research} \\
+  GitHub: github.com/tarang-shah-18/vl-jepa-repro}}
+
+\maketitle
+
+\begin{abstract}
+Recent vision--language models (VLMs) typically train an autoregressive
+decoder to predict the next \emph{token}, which couples the visual encoder to
+a discrete tokenizer and a large language-model backbone. The
+Joint-Embedding Predictive Architecture (JEPA) family instead predicts
+abstract representations in latent space, removing the tokenizer entirely.
+VL-JEPA \cite{caron2026vljepa} recently showed that a JEPA-style objective
+trains a text tower to align with a frozen vision tower using only
+approximately half the trainable parameters of a token-space VLM at the
+same scale. In this reproducibility study we scale VL-JEPA down to run on a
+single consumer GPU, hold the vision tower fixed (V-JEPA~2.1 ViT-B), and
+build a matched token-space autoregressive baseline with the same frozen
+tower, data, and optimizer budget. We report (i) whether the core result ---
+latent-space text prediction with an EMA teacher and multi-token masking ---
+transfers at small scale, (ii) a design-space analysis over prediction
+targets, EMA momentum, language-conditioned dropout, and predictor depth, and
+(iii) a controlled comparison against the token-space baseline on Flickr30k
+image--text retrieval. All code and checkpoints are public.
+\end{abstract}
+
+\begin{IEEEkeywords}
+self-supervised learning, vision--language, JEPA, latent prediction,
+reproducibility, representation learning
+\end{IEEEkeywords}
+
+% ------------------------------------------------------------------------
+\section{Introduction}
+\label{sec:intro}
+
+Large vision--language models (VLMs) such as \textsc{CLIP}
+\cite{radford2021clip}, LLaVA \cite{liu2023llava}, InstructBLIP
+\cite{dai2023instructblip}, and Qwen-VL \cite{bai2023qwen} align visual
+representations with a language modeling objective. The dominant design
+decodes text \emph{in token space}: a causal transformer predicts the next
+discrete token, requiring a tokenizer and, for generative models, a
+large language-model backbone. This couples two design choices --- \emph{what}
+is predicted (tokens) and \emph{how} the model is trained (autoregressive
+cross-entropy).
+
+The Joint-Embedding Predictive Architecture (JEPA) \cite{lecun2022path,
+assran2023ijepa, assran2024vjepa} proposes a different answer to
+\emph{what} to predict: rather than reconstructing pixels or tokens, a
+predictor operates directly on the learned representations of a target
+encoder. JEPA models have matched or exceeded state of the art in image
+classification \cite{assran2025vjepa2}, video understanding
+\cite{assran2024vjepa}, and audio \cite{fei2023ajepa}. VL-JEPA
+\cite{caron2026vljepa} extends this paradigm to vision--language by
+predicting continuous \emph{text} embeddings from a frozen V-JEPA~2 vision
+tower. Its central claim is that latent-space text prediction is more
+parameter-efficient than token-space generation: VL-JEPA (1.6B) matches the
+generation quality of a same-size token-space VLM while training roughly half
+the parameters.
+
+\subsection*{Contributions and scope}
+Because the full VL-JEPA configuration (1.6B parameters, 40B web-scale
+image--text pairs) is out of reach for most research groups, we ask whether
+the mechanism --- not just the numbers --- survives at small scale. Our
+contributions are:
+
+\begin{itemize}
+\item A from-scratch, documented reproduction of VL-JEPA's trainable surface
+      (text encoder, EMA target, cross-modal mask-token predictor) on top of a
+      frozen V-JEPA~2.1 ViT-B vision tower.
+\item A matched \emph{token-space} autoregressive baseline with the same
+      frozen tower, data, and optimizer budget, enabling the controlled
+      comparison the original paper performs at scale.
+\item A design-space analysis (prediction targets $N$, EMA momentum,
+      language-conditioned dropout schedule, predictor depth) under fixed
+      compute.
+\item Public artifacts: code, configurations, training logs, and
+      reproducibility notes (Section~\ref{sec:repro}).
+\end{itemize}
+
+% ------------------------------------------------------------------------
+\section{Related Work}
+\label{sec:related}
+
+The Transformer \cite{vaswani2017attention} underlies all models discussed
+below. Self-supervised visual representation learning has progressed from
+reconstructive objectives such as masked autoencoders \cite{he2022mae}
+toward feature-prediction objectives such as DINOv2 \cite{oquab2024dinov2}
+and the JEPA family.
+
+\subsection{Joint-Embedding Predictive Architectures}
+I-JEPA \cite{assran2023ijepa} predicts the representation of a target block
+from a masked context within a single image; V-JEPA \cite{assran2024vjepa}
+extends this to video, and V-JEPA~2 \cite{assran2025vjepa2} trains a single
+model on images and videos in the wild, using a mask-based EMA target and
+multi-block prediction with varying target sizes. A-JEPA
+\cite{fei2023ajepa} applies the same recipe to audio. VL-JEPA
+\cite{caron2026vljepa} is, to our knowledge, the first application of a JEPA
+objective to the text modality in a vision--language setting.
+
+\subsection{Token-space vision--language models}
+Contrastive alignment \cite{radford2021clip} trains separate encoders with a
+shared objective, while generative VLMs \cite{liu2023llava,
+dai2023instructblip, bai2023qwen} project visual features into the input
+space of a language model and train with next-token prediction. Both
+paradigms operate in a discrete token space that is either static
+\cite{radford2021clip} or tied to a learned tokenizer.
+
+\subsection{Why this matters}
+If predicting in latent space is as effective as predicting in token space
+while halving the trainable surface, then the scaling behavior of VLMs could
+be improved by construction. Our small-scale study tests exactly this
+hypothesis under controlled conditions.
+
+% ------------------------------------------------------------------------
+\section{Method}
+\label{sec:method}
+
+\subsection{Model architecture}
+Let $v = f_\theta^{\text{vis}}(I) \in \mathbb{R}^{N_v \times d}$ denote the
+patch tokens of a \emph{frozen} V-JEPA~2.1 ViT-B/384 tower, with
+$N_v = 576$ and $d = 768$. A text encoder $f_{\phi}$ maps tokenized text to
+per-token embeddings $h = f_\phi(\mathrm{ids}) \in \mathbb{R}^{L \times d}$,
+and a target encoder $\bar f_{\bar\phi}$ produces the teacher embeddings
+$h^-$. The target parameters $\bar\phi$ are updated by EMA:
+
+\begin{equation}
+\bar\phi \leftarrow m\, \bar\phi + (1-m)\,\phi,
+\label{eq:ema}
+\end{equation}
+
+with momentum $m$ (we ablate $m$ in Section~\ref{sec:ablation}).
+
+A cross-modal predictor $g_\psi$ takes as input the vision tokens $v$ plus the
+context text embeddings $h[\mathcal{C}]$, where $\mathcal{C}$ masks the last
+$N$ positions with probability governed by a language-conditioned dropout
+(LCD) schedule, and predicts the masked target embeddings
+$h^-[\mathcal{T}]$:
+
+\begin{equation}
+\hat h_{\mathcal{T}} = g_\psi\bigl([v;\, h[\mathcal{C}]], N\bigr),
+\label{eq:predict}
+\end{equation}
+
+where the predictor appends $N$ learned \textsc{[MASK]} tokens that attend
+freely over the context (mirroring the multi-block mask-token predictor of
+V-JEPA~2 \cite{assran2025vjepa2}).
+
+\subsection{Training objective}
+We train with a smooth-$L_1$ loss on normalized embeddings plus a cosine
+similarity term \cite{caron2026vljepa}:
+
+\begin{equation}
+\mathcal{L} = w_1\, \mathrm{smooth}_{L_1}\!\Bigl(\hat h_{\mathcal{T}},
+\, \mathrm{sg}\bigl(h^-_{\mathcal{T}}\bigr)\Bigr)
++ w_2\, \Bigl(1 - \cos\!\bigl(\hat h_{\mathcal{T}},
+\, \mathrm{sg}\bigl(h^-_{\mathcal{T}}\bigr)\bigr)\Bigr),
+\label{eq:loss}
+\end{equation}
+
+where $\mathrm{sg}(\cdot)$ is the stop-gradient, and the target embeddings
+are $L_2$-normalized before both terms. In our default configuration
+$w_1 = 1.0$, $w_2 = 0.1$, $N = 8$, $m = 0.996$, and the LCD drop probability
+increases linearly from $0.0$ to $0.5$ over training.
+
+\subsection{Matched token-space baseline}
+\label{sec:baseline}
+For a controlled comparison we train a generative VLM with an identical
+frozen tower $f_\theta^{\text{vis}}$, a causally-masked transformer decoder
+with cross-attention to $v$, and standard next-token cross-entropy. The
+baseline shares the text vocabulary (RoBERTa-base, 50\,265 tokens) and uses
+tied input/output embeddings. Its decoder depth is chosen so that its
+trainable parameter count matches the VL-JEPA trainable surface
+(text encoder $+$ predictor), approximately half of what an untied
+token-space VLM of equal width would require --- mirroring the parameter
+savings claim of \cite{caron2026vljepa}.
+
+% ------------------------------------------------------------------------
+\section{Experimental Setup}
+\label{sec:setup}
+
+\subsection{Data}
+We train on Flickr30k \cite{young2014flickr30k} (31\,014 images, 5 captions
+each), a widely used image--text retrieval benchmark of moderate scale.
+Captions are tokenized with RoBERTa-base's byte-level BPE
+\cite{liu2019roberta} and truncated to 64 tokens. Images follow the V-JEPA~2
+evaluation preprocessing: resize short side to 438, center-crop to
+$384 \times 384$, ImageNet mean/std normalization, and a time dimension of 1
+(the tower expects $[\mathrm{B}, \mathrm{C}, \mathrm{T}, \mathrm{H},
+\mathrm{W}]$). A shard cache of normalized $\langle$image, ids,
+attention-mask$\rangle$ tuples decouples data preparation from training so
+runs survive Colab disconnects.
+
+\subsection{Compute and budget}
+All runs use a single NVIDIA T4 GPU (16 GB) on a free Colab session.
+Both models are trained for the same number of optimizer steps
+(20\,000, batch 16) with AdamW ($\beta_1{=}0.9$, $\beta_2{=}0.95$),
+weight decay $0.05$, a peak learning rate of $3\times10^{-4}$, a 500-step
+linear warmup, and cosine decay. The vision tower is never updated.
+
+\subsection{Evaluation}
+We report image-to-text and text-to-image retrieval at $R@1$, $R@5$, $R@10$
+on the standard test split, using the mean token embedding of the text
+encoder (VL-JEPA) or the mean pooling of the decoder's final layer
+(baseline). See Section~\ref{sec:repro} for the exact recipes.
+
+% ------------------------------------------------------------------------
+\section{Results}
+\label{sec:results}
+
+% TODO: fill from runtime/*/train_log.csv after Colab runs.
+% Table I. Main controlled comparison (VL-JEPA vs token-space baseline).
+\begin{table}[htbp]
+\centering
+\caption{Main result: controlled comparison on Flickr30k test.}
+\label{tab:main}
+\begin{tabular}{lccc}
+\hline
+\bfseries Model & \bfseries Trainable params & \bfseries i2t R@5 & \bfseries t2i R@5 \\
+\hline
+VL-JEPA (ours, $N{=}8$) & TBD & TBD & TBD \\
+Token-space baseline & TBD & TBD & TBD \\
+% --- reference anchors (from full-scale paper) ---
+VL-JEPA (1.6B) \cite{caron2026vljepa} & 0.8B & --- & --- \\
+\hline
+\end{tabular}
+\end{table}
+
+% Figure I placeholder: training curves (loss vs step).
+% \begin{figure}[htbp]
+% \centering
+% \includegraphics[width=\columnwidth]{figures/train_curves.png}
+% \caption{VL-JEPA (solid) vs token-space baseline (dashed): latent / CE loss
+% over 20k steps.}
+% \label{fig:curves}
+% \end{figure}
+
+% ------------------------------------------------------------------------
+\section{Design-Space Analysis}
+\label{sec:ablation}
+
+% TODO: fill after ablation runs. All ablations on the VL-JEPA model with the
+% default config changed one factor at a time.
+\begin{enumerate}
+\item \textbf{Number of prediction targets} $N \in \{1, 4, 8\}$.
+      Hypothesis: multi-token prediction stabilizes EMA learning, as in
+      V-JEPA~2 \cite{assran2025vjepa2}.
+\item \textbf{EMA momentum} $m \in \{0.99, 0.996, 0.999\}$.
+      Higher momentum yields slower, more stable targets.
+\item \textbf{LCD schedule}: linear $0 \to p$ with $p \in \{0, 0.25, 0.5\}$.
+      Measures how strongly the model conditions on text context vs.\ the
+      image.
+\item \textbf{Predictor depth} $\in \{3, 6, 12\}$ layers.
+      Tests whether the cross-modal predictor is compute- or
+      capacity-bound.
+\end{enumerate}
+
+% ------------------------------------------------------------------------
+\section{Reproducibility Notes}
+\label{sec:repro}
+
+% TODO: keep this table in sync with configs/ and docs/method_notes.md.
+\begin{itemize}
+\item Seed, optimizer, and schedule: identical across both models.
+\item Vision tower: V-JEPA 2.1 ViT-B/384, EMA encoder checkpoint
+      (\texttt{vjepa2\_1\_vitb\_dist\_vitG\_384.pt}), frozen, evaluation mode.
+\item Preprocessing: \texttt{Resize(438) $\rightarrow$ CenterCrop(384)
+      $\rightarrow$ ClipToTensor $\rightarrow$ Normalize(ImageNet)}.
+\item Code: \texttt{github.com/tarang-shah-18/vl-jepa-repro}; configs under
+      \texttt{configs/}; logs under \texttt{runtime/<run>/train\_log.csv}.
+\end{itemize}
+
+% ------------------------------------------------------------------------
+\section{Conclusion}
+\label{sec:conclusion}
+
+% TODO: write after results are known. Structure: does the core result
+% transfer, which design choices matter, and what would a follow-up change.
+We present a reproducible, small-scale study of latent-space text prediction
+for vision--language models. Our controlled token-space baseline and
+design-space analysis make the mechanisms behind VL-JEPA testable on a single
+GPU, and our artifacts lower the barrier for future work at the
+``scale-down'' regime.
+
+% ------------------------------------------------------------------------
+\section*{Acknowledgment}
+The authors thank the V-JEPA~2 and VL-JEPA teams for releasing code and
+model weights under permissive research licenses, and the Hugging Face
+community for hosting the gated VL-JEPA model card.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}

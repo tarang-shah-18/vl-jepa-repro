@@ -10,8 +10,6 @@ Drive so sessions survive disconnects).
 from __future__ import annotations
 
 import argparse
-import csv
-import math
 import random
 import sys
 from pathlib import Path
@@ -19,38 +17,25 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import torch
-import torch.nn.functional as F
 import yaml
 from torch.optim import AdamW
-from torch.utils.data import DataLoader
 
-from vljepa.data.image_text_dataset import ImageTextDataset
-from vljepa.data.vision_encoder import (
-    FrozenVisionEncoder,
-    build_frozen_encoder,
-    load_vision_encoder,
-)
 from vljepa.losses.jepa_text_loss import text_prediction_loss
 from vljepa.models.masking import make_context_mask
 from vljepa.models.vljepa import VLJEPA
-
-
-def cosine_schedule_with_warmup(step, max_steps, warmup_steps):
-    if step < warmup_steps:
-        return step / max(1, warmup_steps)
-    progress = (step - warmup_steps) / max(1, max_steps - warmup_steps)
-    return 0.5 * (1.0 + math.cos(math.pi * progress))
+from vljepa.train_utils import (
+    build_vision_tower,
+    cosine_schedule_with_warmup,
+    lcd_drop_prob,
+    load_checkpoint,
+    log_row,
+    make_loader,
+    save_checkpoint,
+)
 
 
 def build_model(cfg, device):
-    if cfg["vision"].get("pretrained", True):
-        vision, _ = load_vision_encoder(
-            cache_dir=cfg["vision"]["cache_dir"], device="cpu", img_size=cfg["vision"]["img_size"]
-        )
-    else:
-        vision = build_frozen_encoder(img_size=cfg["vision"]["img_size"], device="cpu")
-        transform = None
-    vision_tower = FrozenVisionEncoder(vision).to(device)
+    vision_tower = build_vision_tower(cfg, device)
     m = cfg["model"]
     model = VLJEPA(
         vocab_size=m["vocab_size"],
@@ -63,51 +48,7 @@ def build_model(cfg, device):
         predictor_depth=m["predictor_depth"],
         predictor_num_heads=m["predictor_num_heads"],
     ).to(device)
-    return model, transform
-
-
-def lcd_drop_prob(step, cfg):
-    t = cfg["train"]
-    if t["mask_drop_begin"] >= t["mask_drop_end"]:
-        return t["mask_drop_begin"]
-    frac = min(1.0, step / max(1, t["max_steps"]))
-    return t["mask_drop_begin"] + frac * (t["mask_drop_end"] - t["mask_drop_begin"])
-
-
-def save_checkpoint(model, optimizer, step, epoch, ckpt_dir, tag="latest"):
-    ckpt_dir = Path(ckpt_dir)
-    ckpt_dir.mkdir(parents=True, exist_ok=True)
-    payload = {
-        "step": step,
-        "epoch": epoch,
-        "model": model.state_dict(),
-        "optimizer": optimizer.state_dict(),
-    }
-    path = ckpt_dir / f"{tag}.pt"
-    torch.save(payload, path)
-
-
-def load_checkpoint(model, optimizer, ckpt_dir):
-    ckpt_dir = Path(ckpt_dir)
-    path = ckpt_dir / "latest.pt"
-    if not path.exists():
-        return 0, 0
-    payload = torch.load(path, map_location="cpu", weights_only=True)
-    model.load_state_dict(payload["model"])
-    if optimizer is not None:
-        optimizer.load_state_dict(payload["optimizer"])
-    print(f"[train] resumed from {path} (step={payload['step']})")
-    return payload["step"], payload.get("epoch", 0)
-
-
-def log_row(log_path, fields, row):
-    Path(log_path).parent.mkdir(parents=True, exist_ok=True)
-    new = not Path(log_path).exists()
-    with open(log_path, "a", newline="") as fh:
-        writer = csv.DictWriter(fh, fieldnames=fields)
-        if new:
-            writer.writeheader()
-        writer.writerow(row)
+    return model
 
 
 def run(cfg):
@@ -115,24 +56,17 @@ def run(cfg):
     random.seed(cfg["train"]["seed"])
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    model, _ = build_model(cfg, device)
+    model = build_model(cfg, device)
     trainable = [p for p in model.parameters() if p.requires_grad]
     n_params = sum(p.numel() for p in trainable)
     print(f"[train] device={device} trainable_params={n_params:,}")
 
-    optimizer = AdamW(trainable, lr=float(cfg["train"]["lr"]), weight_decay=float(cfg["train"]["weight_decay"]))
+    base_lr = float(cfg["train"]["lr"])
+    optimizer = AdamW(trainable, lr=base_lr, weight_decay=float(cfg["train"]["weight_decay"]))
     step, epoch = load_checkpoint(model, optimizer, cfg["train"]["ckpt_dir"])
 
-    ds = ImageTextDataset(Path(cfg["dataset"]["shard_dir"]), num_shards=cfg["dataset"].get("num_shards"))
-    loader = DataLoader(
-        ds,
-        batch_size=cfg["dataset"]["batch_size"],
-        shuffle=True,
-        num_workers=cfg["dataset"]["num_workers"],
-        drop_last=True,
-        persistent_workers=False,
-    )
-    print(f"[train] dataset={len(ds)} samples")
+    loader, n_samples = make_loader(cfg)
+    print(f"[train] dataset={n_samples} samples")
 
     n_targets = cfg["train"]["n_targets"]
     max_steps = cfg["train"]["max_steps"]
@@ -171,7 +105,7 @@ def run(cfg):
             optimizer.zero_grad()
             loss.backward()
             grad_norm = torch.nn.utils.clip_grad_norm_(trainable, 5.0)
-            lr = cosine_schedule_with_warmup(step, max_steps, cfg["train"]["warmup_steps"])
+            lr = base_lr * cosine_schedule_with_warmup(step, max_steps, cfg["train"]["warmup_steps"])
             for pg in optimizer.param_groups:
                 pg["lr"] = lr
             optimizer.step()

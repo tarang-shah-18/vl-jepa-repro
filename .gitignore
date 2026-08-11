@@ -28,6 +28,9 @@ shards/
 .credentials/
 drive/
 
+# Local scratch (smoke tests, temp configs)
+runtime/
+
 # Paper build artifacts
 paper/build/
 paper/*.aux

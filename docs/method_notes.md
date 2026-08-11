@@ -70,8 +70,25 @@ video-retrieval datasets; ~par with InstructBLIP / QwenVL on GQA, TallyQA, POPE,
 3. Stage-2 objective: predictor takes vision tokens (+ LCD-masked text tokens),
    predicts last-N text token embeddings; smooth-L1/contrastive loss vs EMA targets.
 4. Baseline: same vision features + matched autoregressive decoder (token cross-entropy).
+   `vljepa/models/vlm.py` (`TokenSpaceVLM`): frozen tower + causal transformer decoder
+   with cross-attention to vision tokens, tied input/output embeddings, next-token CE.
+   Depth (5) chosen so trainable params match VL-JEPA's surface. Train with
+   `vljepa/train_baseline.py --config configs/train_baseline.yaml`.
 5. Eval: image<->text retrieval R@K, zero-shot classification, captioning (latent->token
    decoder + CIDEr/BLEU/METEOR), efficiency table (trainable params, FLOPs, decode latency).
+
+## Gotchas (verified)
+
+- The cosine LR schedule returns a *factor* in [0,1]; it must be multiplied by the base LR
+  before assigning `pg["lr"]` (both `train.py` and `train_baseline.py` fixed).
+- `nn.TransformerDecoderLayer` causal mask must be `triu(diag=1)` as a *bool* mask
+  (PyTorch bool attn masks: `True` = blocked). Flipping it makes the decoder non-causal.
+- Tied LM head: `nn.Embedding` defaults to `N(0,1)` init, which produces huge logits
+  (initial CE ~350 on small vocab). `vlm.py` re-inits `token_embed` with std=0.02.
+- Don't test causality in train mode: `TransformerDecoderLayer` dropout randomizes the
+  output even for causally-independent positions. Use `eval()` + `no_grad()`.
+- Bool vs float attn mask types: mixing bool attn_mask with bool key_padding_mask is fine
+  in current torch but triggers deprecation warnings on old versions.
 
 ## Licensing
 

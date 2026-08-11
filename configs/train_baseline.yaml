@@ -1,0 +1,28 @@
+dataset:
+  shard_dir: runtime/shards/train
+  num_shards: null          # null = all shards
+  batch_size: 16
+  num_workers: 2
+
+vision:
+  cache_dir: runtime/checkpoints   # V-JEPA 2.1 ViT-B checkpoint lands here
+  img_size: 384
+
+model:
+  vocab_size: 50265               # roberta-base
+  embed_dim: 768                  # must equal vision tower embed dim
+  decoder_depth: 5                # matched trainable budget vs VL-JEPA (tie_weights + 5 layers)
+  decoder_num_heads: 12
+  dim_feedforward: 2048
+  max_len: 64
+  tie_weights: true               # share token embed with lm_head (saves ~38.6M params)
+
+train:
+  seed: 0
+  max_steps: 20000                # identical budget to VL-JEPA run
+  warmup_steps: 500
+  lr: 0.0003
+  weight_decay: 0.05
+  log_every: 50
+  ckpt_every: 500
+  ckpt_dir: runtime/checkpoints_baseline   # point at Drive in Colab

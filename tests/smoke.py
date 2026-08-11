@@ -75,6 +75,32 @@ def main():
         model.update_target()
         print(f"[smoke] OK loss={loss.item():.4f} vision_tokens={tuple(vision_tokens.shape)} pred={tuple(pred.shape)}")
 
+        # --- token-space baseline (vljepa/models/vlm.py) ---
+        from vljepa.models.vlm import TokenSpaceVLM
+
+        vlm = TokenSpaceVLM(
+            vocab_size=vocab, vision_encoder=vision_tower,
+            embed_dim=768, depth=1, num_heads=8, max_len=32, tie_weights=True,
+        )
+        vlm.train()
+        logits_train = vlm(images, ids, amask)
+        assert logits_train.shape == (1, seq_len, vocab), logits_train.shape
+        # causal correctness: changing the LAST token must not change earlier
+        # logits (eval mode + no_grad: dropout off, so any diff is a mask leak)
+        vlm.eval()
+        ids_b = ids.clone()
+        ids_b[0, -1] = (ids_b[0, -1] + 1) % vocab
+        with torch.no_grad():
+            logits = vlm(images, ids, amask)
+            logits_b = vlm(images, ids_b, amask)
+        assert torch.allclose(logits[0, :-1], logits_b[0, :-1], atol=1e-6)
+        vlm.train()
+        # CE with pad masking (baseline training objective)
+        labels = ids[:, 1:].masked_fill(amask[:, 1:] == 0, -100).reshape(-1)
+        ce = torch.nn.functional.cross_entropy(logits_train[:, :-1].reshape(-1, vocab), labels, ignore_index=-100)
+        assert torch.isfinite(ce)
+        print(f"[smoke] baseline OK logits={tuple(logits_train.shape)} ce={ce.item():.4f}")
+
 
 if __name__ == "__main__":
     main()
