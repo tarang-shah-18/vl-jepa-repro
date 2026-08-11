@@ -1,0 +1,44 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Training artifacts
+checkpoints/
+outputs/
+logs/
+runs/
+wandb/
+
+# Data caches
+data/
+shards/
+*.pt
+*.pth
+!**/*.py
+
+# Colab / Drive mounts
+.mount/
+.credentials/
+drive/
+
+# Paper build artifacts
+paper/build/
+paper/*.aux
+paper/*.log
+paper/*.out
+paper/*.bbl
+paper/*.blg
+paper/*.synctex.gz
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

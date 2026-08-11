@@ -1,0 +1,34 @@
+dataset:
+  shard_dir: runtime/shards/train
+  num_shards: null          # null = all shards
+  batch_size: 16
+  num_workers: 2
+
+vision:
+  cache_dir: runtime/checkpoints   # V-JEPA 2.1 ViT-B checkpoint lands here
+  img_size: 384
+
+model:
+  vocab_size: 50265               # roberta-base
+  embed_dim: 768
+  predictor_embed_dim: 384
+  text_depth: 6
+  text_num_heads: 12
+  predictor_depth: 6
+  predictor_num_heads: 12
+
+train:
+  seed: 0
+  max_steps: 20000
+  warmup_steps: 500
+  lr: 0.0003
+  weight_decay: 0.05
+  ema_momentum: 0.996
+  n_targets: 8                    # multi-token prediction (ablate 1/4/8)
+  mask_drop_begin: 0.0            # LCD start
+  mask_drop_end: 0.5              # LCD end (linear schedule over max_steps)
+  l1_weight: 1.0
+  cosine_weight: 0.1
+  log_every: 50
+  ckpt_every: 500
+  ckpt_dir: runtime/checkpoints   # point at Drive in Colab
