@@ -11,3 +11,4 @@ pytest==8.2.0
 fvcore
 numpy<2.0.0
 opencv-python
+gradio
