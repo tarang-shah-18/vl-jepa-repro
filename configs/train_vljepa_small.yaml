@@ -1,15 +1,23 @@
+# Scaled-down VL-JEPA training config (paper default).
+#
+# Trainable surface: text encoder + cross-modal predictor + EMA target.
+# Frozen V-JEPA 2.1 ViT-B/16 (384px) vision tower.
+#
+# Run:  python vljepa/train.py --config configs/train_vljepa_small.yaml
+
 dataset:
-  shard_dir: runtime/shards/train
-  num_shards: null          # null = all shards
+  shard_dir: runtime/shards/train   # built by scripts/build_shards.py
+  num_shards: null                  # null = all shards
   batch_size: 16
   num_workers: 2
 
 vision:
-  cache_dir: runtime/checkpoints   # V-JEPA 2.1 ViT-B checkpoint lands here
+  pretrained: true                  # false = random-init tower (smoke tests only)
+  cache_dir: runtime/checkpoints    # V-JEPA 2.1 ViT-B checkpoint lands here
   img_size: 384
 
 model:
-  vocab_size: 50265               # roberta-base
+  vocab_size: 50265                 # roberta-base (must match build_shards tokenizer)
   embed_dim: 768
   predictor_embed_dim: 384
   text_depth: 6
@@ -24,11 +32,11 @@ train:
   lr: 0.0003
   weight_decay: 0.05
   ema_momentum: 0.996
-  n_targets: 8                    # multi-token prediction (ablate 1/4/8)
-  mask_drop_begin: 0.0            # LCD start
-  mask_drop_end: 0.5              # LCD end (linear schedule over max_steps)
+  n_targets: 8                      # multi-token prediction (ablate 1/4/8)
+  mask_drop_begin: 0.0              # LCD start
+  mask_drop_end: 0.5                # LCD end (linear schedule over max_steps)
   l1_weight: 1.0
   cosine_weight: 0.1
   log_every: 50
   ckpt_every: 500
-  ckpt_dir: runtime/checkpoints   # point at Drive in Colab
+  ckpt_dir: runtime/checkpoints_vljepa   # point at Drive in Colab

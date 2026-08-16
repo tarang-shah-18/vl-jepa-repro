@@ -45,6 +45,7 @@ def build_model(cfg, device):
         dim_feedforward=m.get("dim_feedforward"),
         max_len=m["max_len"],
         tie_weights=m["tie_weights"],
+        num_vision_tokens=(cfg["vision"]["img_size"] // 16) ** 2,
     ).to(device)
     return model
 

@@ -24,7 +24,7 @@ class TextEncoder(nn.Module):
         self.embed_dim = embed_dim
         self.token_embed = nn.Embedding(vocab_size, embed_dim)
         self.layers = nn.ModuleList(
-            [nn.TransformerEncoderLayer(embed_dim, num_heads, batch_first=True) for _ in range(depth)]
+            [nn.TransformerEncoderLayer(embed_dim, num_heads, dim_feedforward=4*embed_dim, batch_first=True) for _ in range(depth)]
         )
         self.norm = nn.LayerNorm(embed_dim)
 
@@ -49,7 +49,7 @@ class CrossModalPredictor(nn.Module):
         self.mask_token = nn.Parameter(torch.zeros(1, 1, predictor_embed_dim))
         nn.init.trunc_normal_(self.mask_token, std=0.02)
         self.layers = nn.ModuleList(
-            [nn.TransformerEncoderLayer(predictor_embed_dim, num_heads, batch_first=True) for _ in range(depth)]
+            [nn.TransformerEncoderLayer(predictor_embed_dim, num_heads, dim_feedforward=4*predictor_embed_dim, batch_first=True) for _ in range(depth)]
         )
         self.norm = nn.LayerNorm(predictor_embed_dim)
         self.out = nn.Linear(predictor_embed_dim, embed_dim)
@@ -58,8 +58,16 @@ class CrossModalPredictor(nn.Module):
         x = self.proj(context)
         mask = self.mask_token.expand(x.shape[0], n_targets, -1)
         x = torch.cat([x, mask], dim=1)
+        
+        n_context = context.shape[1]
+        n_total = n_context + n_targets
+        
+        attn_mask = torch.zeros(n_total, n_total, device=context.device)
+        attn_mask[n_context:, n_context:] = float('-inf')  # block mask->mask attention
+        attn_mask[n_context:, n_context:].fill_diagonal_(0)
+        
         for layer in self.layers:
-            x = layer(x)
+            x = layer(x, src_mask=attn_mask)
         x = self.norm(x)
         return self.out(x[:, -n_targets:])
 
@@ -95,8 +103,9 @@ class VLJEPA(nn.Module):
 
     def vision_features(self, images):
         if self.vision_encoder is None:
-            raise RuntimeError("vision_encoder not attached")
+            return images
         with torch.no_grad():
+            self.vision_encoder.eval()
             return self.vision_encoder(images)
 
     def predict_text_embeddings(self, vision_tokens, text_ctx, n_targets):

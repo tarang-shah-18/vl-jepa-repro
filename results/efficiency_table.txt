@@ -1,0 +1,12 @@
+
+VL-JEPA  (params total=235,830,528  trainable=81,892,608  frozen=153,937,920)
+  vision:  49.26G MACs
+  text:    enc=2.76G + ema=2.76G + pred=11.77G
+  Training GFLOPs:   133.08 per example
+  Inference GFLOPs:  127.57 per example
+
+token-space baseline  (params total=168,170,496  trainable=81,337,344  frozen=86,833,152)
+  vision:  49.26G MACs
+  text:    decoder=7.63G
+  Training GFLOPs:   113.77 per example
+  Inference GFLOPs:  113.77 per example
