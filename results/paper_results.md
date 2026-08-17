@@ -1,4 +1,4 @@
-# Results: flickr30k
+# Results: synth
 
 ## vljepa
   i2t_r@1: 0.1000
@@ -19,5 +19,5 @@
 ## Ablations
 ### n_targets
   n_targets_1: final_loss=0.0235
-  n_targets_4: final_loss=0.0228
+  n_targets_4: final_loss=0.0227
   n_targets_8: final_loss=0.0258

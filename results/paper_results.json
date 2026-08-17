@@ -1,5 +1,5 @@
 {
-  "dataset": "flickr30k",
+  "dataset": "synth (synthetic)",
   "runs": {
     "vljepa": {
       "recall": {
@@ -246,13 +246,13 @@
       "name": "n_targets_4",
       "axis": "n_targets",
       "value": 4,
-      "final_loss": 0.0228,
-      "min_loss": 0.0228,
+      "final_loss": 0.0227,
+      "min_loss": 0.0227,
       "loss_curve": [
-        0.0639,
+        0.064,
         0.0361,
-        0.0242,
-        0.0228
+        0.0241,
+        0.0227
       ]
     },
     {
@@ -262,9 +262,9 @@
       "final_loss": 0.0258,
       "min_loss": 0.0258,
       "loss_curve": [
-        0.0674,
+        0.0675,
         0.0386,
-        0.0274,
+        0.0273,
         0.0258
       ]
     }
@@ -288,13 +288,13 @@
         "name": "n_targets_4",
         "axis": "n_targets",
         "value": 4,
-        "final_loss": 0.0228,
-        "min_loss": 0.0228,
+        "final_loss": 0.0227,
+        "min_loss": 0.0227,
         "loss_curve": [
-          0.0639,
+          0.064,
           0.0361,
-          0.0242,
-          0.0228
+          0.0241,
+          0.0227
         ]
       },
       {
@@ -304,12 +304,14 @@
         "final_loss": 0.0258,
         "min_loss": 0.0258,
         "loss_curve": [
-          0.0674,
+          0.0675,
           0.0386,
-          0.0274,
+          0.0273,
           0.0258
         ]
       }
     ]
-  }
+  },
+  "synthetic": true,
+  "note": "LOCAL SYNTHETIC VALIDATION - not paper results. Run scripts/run_all.py on a Colab T4 for real numbers."
 }

@@ -97,6 +97,7 @@ def build_data(args):
 def setup_synthetic(args):
     """Fast end-to-end validation on existing 96px synthetic shards."""
     import shutil
+    args.dataset = "synth"  # distinct name so artifacts are never mistaken for real runs
     synth_shard = ROOT / "runtime" / "shards" / "synth"
     for name in ("synth_train", "synth_test"):
         d = args.base_dir / "shards" / name
@@ -177,41 +178,11 @@ def run_ablations(args):
     return rows
 
 
-def collect(args, eval_paths, ablation_rows):
-    results = {
-        "dataset": args.dataset,
-        "img_size": args.img_size,
-        "steps": args.steps,
-        "batch": args.batch,
-        "config": str(BASE_VLJEPA),
-        "runs": {},
-    }
-    for kind, path in eval_paths.items():
-        if path.exists():
-            results["runs"][kind] = json.load(open(path))
-    if ablation_rows:
-        results["ablations"] = ablation_rows
-
-    out = ROOT / "results" / "paper_results.json"
-    out.parent.mkdir(exist_ok=True)
-    out.write_text(json.dumps(results, indent=2, default=str))
-
-    lines = [f"# Paper results ({args.dataset})",
-             f"dataset={args.dataset} img_size={args.img_size} steps={args.steps} "
-             f"batch={args.batch}",
-             "", "| model | i2t R@1 | i2t R@5 | i2t R@10 | t2i R@1 | t2i R@5 | t2i R@10 |"]
-    for kind, path in eval_paths.items():
-        if not path.exists():
-            continue
-        r = json.load(open(path)).get("recall", {})
-        lines.append(f"| {kind} | {r.get('i2t_r@1', 'n/a')} | {r.get('i2t_r@5', 'n/a')} "
-                     f"| {r.get('i2t_r@10', 'n/a')} | {r.get('t2i_r@1', 'n/a')} "
-                     f"| {r.get('t2i_r@5', 'n/a')} | {r.get('t2i_r@10', 'n/a')} |")
-    for row in ablation_rows:
-        lines.append(f"ablation {row['ablation']}: final_loss={row['final_loss']}")
-    md = ROOT / "results" / "paper_results.md"
-    md.write_text("\n".join(lines))
-    print("\n".join(lines))
+def collect(args):
+    sh(["python", "scripts/collect_results.py", "--dataset", args.dataset,
+        "--base-dir", str(args.base_dir),
+        "--train-dir", str(args.train_dir),
+        "--ablation-axes"] + args.ablations)
 
 
 def main():
@@ -271,22 +242,15 @@ def main():
     if not args.skip_train_baseline:
         ckpts["baseline"] = train_one("baseline", args)
 
-    eval_paths = {}
     if not args.skip_eval:
         for kind, ckpt_dir in ckpts.items():
             if (ckpt_dir / "latest.pt").exists():
-                eval_paths[kind] = evaluate(kind, args, ckpt_dir)
-    else:
-        for kind in ("vljepa", "baseline"):
-            p_ = ROOT / "results" / f"{args.dataset}_eval_{kind}.json"
-            if p_.exists():
-                eval_paths[kind] = p_
+                evaluate(kind, args, ckpt_dir)
 
-    ablation_rows = []
     if not args.no_ablations and not args.skip_ablation:
-        ablation_rows = run_ablations(args)
+        run_ablations(args)
 
-    collect(args, eval_paths, ablation_rows)
+    collect(args)
 
 
 if __name__ == "__main__":

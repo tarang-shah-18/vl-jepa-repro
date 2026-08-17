@@ -21,10 +21,22 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--dataset", required=True)
     parser.add_argument("--base-dir", type=Path, default=ROOT / "runtime")
+    parser.add_argument("--train-dir", type=Path, default=None,
+                        help="train shard dir (default <base-dir>/shards/<dataset>_train)")
     parser.add_argument("--ablation-axes", nargs="*", default=list(ABLATION_AXES))
     args = parser.parse_args()
 
     results = {"dataset": args.dataset, "runs": {}, "ablations": [], "ablation_axes": {}}
+
+    meta_path = args.train_dir or args.base_dir / "shards" / f"{args.dataset}_train"
+    meta_path = meta_path / "meta.json"
+    if meta_path.exists():
+        meta = json.load(open(meta_path))
+        if meta.get("synthetic"):
+            results["dataset"] = f"{args.dataset} (synthetic)"
+            results["synthetic"] = True
+            results["note"] = ("LOCAL SYNTHETIC VALIDATION - not paper results. "
+                               "Run scripts/run_all.py on a Colab T4 for real numbers.")
 
     for kind in ("vljepa", "baseline"):
         path = ROOT / "results" / f"{args.dataset}_eval_{kind}.json"
