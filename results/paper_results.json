@@ -1,0 +1,315 @@
+{
+  "dataset": "flickr30k",
+  "runs": {
+    "vljepa": {
+      "recall": {
+        "i2t_r@1": 0.10000000149011612,
+        "i2t_r@5": 0.5,
+        "i2t_r@10": 1.0,
+        "t2i_r@1": 0.0,
+        "t2i_r@5": 0.5,
+        "t2i_r@10": 1.0
+      },
+      "captioning": {
+        "bleu4": null,
+        "cider": null,
+        "meteor": null
+      },
+      "n_samples": 10,
+      "bleu_samples": 0,
+      "example_captions": [
+        {
+          "reference": [
+            458,
+            687,
+            339,
+            257,
+            208,
+            506,
+            527,
+            136,
+            902,
+            275,
+            880,
+            95,
+            18,
+            792,
+            400,
+            550
+          ],
+          "hypothesis": []
+        },
+        {
+          "reference": [
+            518,
+            362,
+            730,
+            953,
+            400,
+            483,
+            788,
+            220
+          ],
+          "hypothesis": []
+        },
+        {
+          "reference": [
+            848,
+            703,
+            419,
+            970,
+            346,
+            732,
+            29,
+            224,
+            129
+          ],
+          "hypothesis": []
+        },
+        {
+          "reference": [
+            158,
+            965,
+            167,
+            57,
+            807,
+            935,
+            348,
+            765,
+            96,
+            252,
+            484,
+            471,
+            905,
+            99,
+            558,
+            632,
+            435,
+            665
+          ],
+          "hypothesis": []
+        },
+        {
+          "reference": [
+            427,
+            485,
+            25,
+            926,
+            538,
+            890,
+            457,
+            198,
+            754,
+            454,
+            587,
+            16,
+            107,
+            866,
+            551,
+            44
+          ],
+          "hypothesis": []
+        }
+      ],
+      "model_type": "vljepa",
+      "n_total": 10
+    },
+    "baseline": {
+      "recall": {
+        "i2t_r@1": 0.10000000149011612,
+        "i2t_r@5": 0.4000000059604645,
+        "i2t_r@10": 1.0,
+        "t2i_r@1": 0.20000000298023224,
+        "t2i_r@5": 0.30000001192092896,
+        "t2i_r@10": 1.0
+      },
+      "captioning": {
+        "bleu4": null,
+        "cider": null,
+        "meteor": null
+      },
+      "n_samples": 10,
+      "bleu_samples": 0,
+      "example_captions": [
+        {
+          "reference": [
+            458,
+            687,
+            339,
+            257,
+            208,
+            506,
+            527,
+            136,
+            902,
+            275,
+            880,
+            95,
+            18,
+            792,
+            400,
+            550
+          ],
+          "hypothesis": []
+        },
+        {
+          "reference": [
+            518,
+            362,
+            730,
+            953,
+            400,
+            483,
+            788,
+            220
+          ],
+          "hypothesis": []
+        },
+        {
+          "reference": [
+            848,
+            703,
+            419,
+            970,
+            346,
+            732,
+            29,
+            224,
+            129
+          ],
+          "hypothesis": []
+        },
+        {
+          "reference": [
+            158,
+            965,
+            167,
+            57,
+            807,
+            935,
+            348,
+            765,
+            96,
+            252,
+            484,
+            471,
+            905,
+            99,
+            558,
+            632,
+            435,
+            665
+          ],
+          "hypothesis": []
+        },
+        {
+          "reference": [
+            427,
+            485,
+            25,
+            926,
+            538,
+            890,
+            457,
+            198,
+            754,
+            454,
+            587,
+            16,
+            107,
+            866,
+            551,
+            44
+          ],
+          "hypothesis": []
+        }
+      ],
+      "model_type": "baseline",
+      "n_total": 10
+    }
+  },
+  "ablations": [
+    {
+      "name": "n_targets_1",
+      "axis": "n_targets",
+      "value": 1,
+      "final_loss": 0.0235,
+      "min_loss": 0.0235,
+      "loss_curve": [
+        0.0642,
+        0.0368,
+        0.0252,
+        0.0235
+      ]
+    },
+    {
+      "name": "n_targets_4",
+      "axis": "n_targets",
+      "value": 4,
+      "final_loss": 0.0228,
+      "min_loss": 0.0228,
+      "loss_curve": [
+        0.0639,
+        0.0361,
+        0.0242,
+        0.0228
+      ]
+    },
+    {
+      "name": "n_targets_8",
+      "axis": "n_targets",
+      "value": 8,
+      "final_loss": 0.0258,
+      "min_loss": 0.0258,
+      "loss_curve": [
+        0.0674,
+        0.0386,
+        0.0274,
+        0.0258
+      ]
+    }
+  ],
+  "ablation_axes": {
+    "n_targets": [
+      {
+        "name": "n_targets_1",
+        "axis": "n_targets",
+        "value": 1,
+        "final_loss": 0.0235,
+        "min_loss": 0.0235,
+        "loss_curve": [
+          0.0642,
+          0.0368,
+          0.0252,
+          0.0235
+        ]
+      },
+      {
+        "name": "n_targets_4",
+        "axis": "n_targets",
+        "value": 4,
+        "final_loss": 0.0228,
+        "min_loss": 0.0228,
+        "loss_curve": [
+          0.0639,
+          0.0361,
+          0.0242,
+          0.0228
+        ]
+      },
+      {
+        "name": "n_targets_8",
+        "axis": "n_targets",
+        "value": 8,
+        "final_loss": 0.0258,
+        "min_loss": 0.0258,
+        "loss_curve": [
+          0.0674,
+          0.0386,
+          0.0274,
+          0.0258
+        ]
+      }
+    ]
+  }
+}
