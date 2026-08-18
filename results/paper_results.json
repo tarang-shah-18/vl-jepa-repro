@@ -3,19 +3,19 @@
   "runs": {
     "vljepa": {
       "recall": {
-        "i2t_r@1": 0.10000000149011612,
-        "i2t_r@5": 0.5,
-        "i2t_r@10": 1.0,
-        "t2i_r@1": 0.0,
-        "t2i_r@5": 0.5,
-        "t2i_r@10": 1.0
+        "i2t_r@1": 0.0078125,
+        "i2t_r@5": 0.0390625,
+        "i2t_r@10": 0.0703125,
+        "t2i_r@1": 0.0078125,
+        "t2i_r@5": 0.046875,
+        "t2i_r@10": 0.09375
       },
       "captioning": {
         "bleu4": null,
         "cider": null,
         "meteor": null
       },
-      "n_samples": 10,
+      "n_samples": 128,
       "bleu_samples": 0,
       "example_captions": [
         {
@@ -112,23 +112,23 @@
         }
       ],
       "model_type": "vljepa",
-      "n_total": 10
+      "n_total": 128
     },
     "baseline": {
       "recall": {
-        "i2t_r@1": 0.10000000149011612,
-        "i2t_r@5": 0.4000000059604645,
-        "i2t_r@10": 1.0,
-        "t2i_r@1": 0.20000000298023224,
-        "t2i_r@5": 0.30000001192092896,
-        "t2i_r@10": 1.0
+        "i2t_r@1": 0.0078125,
+        "i2t_r@5": 0.0390625,
+        "i2t_r@10": 0.078125,
+        "t2i_r@1": 0.0,
+        "t2i_r@5": 0.0546875,
+        "t2i_r@10": 0.0703125
       },
       "captioning": {
         "bleu4": null,
         "cider": null,
         "meteor": null
       },
-      "n_samples": 10,
+      "n_samples": 128,
       "bleu_samples": 0,
       "example_captions": [
         {
@@ -225,7 +225,7 @@
         }
       ],
       "model_type": "baseline",
-      "n_total": 10
+      "n_total": 128
     }
   },
   "ablations": [
@@ -233,39 +233,45 @@
       "name": "n_targets_1",
       "axis": "n_targets",
       "value": 1,
-      "final_loss": 0.0235,
-      "min_loss": 0.0235,
+      "final_loss": 0.0195,
+      "min_loss": 0.0195,
       "loss_curve": [
         0.0642,
         0.0368,
         0.0252,
-        0.0235
+        0.0235,
+        0.02,
+        0.0195
       ]
     },
     {
       "name": "n_targets_4",
       "axis": "n_targets",
       "value": 4,
-      "final_loss": 0.0227,
-      "min_loss": 0.0227,
+      "final_loss": 0.0189,
+      "min_loss": 0.0189,
       "loss_curve": [
         0.064,
         0.0361,
         0.0241,
-        0.0227
+        0.0227,
+        0.0196,
+        0.0189
       ]
     },
     {
       "name": "n_targets_8",
       "axis": "n_targets",
       "value": 8,
-      "final_loss": 0.0258,
-      "min_loss": 0.0258,
+      "final_loss": 0.0218,
+      "min_loss": 0.0218,
       "loss_curve": [
         0.0675,
         0.0386,
         0.0273,
-        0.0258
+        0.0258,
+        0.0242,
+        0.0218
       ]
     }
   ],
@@ -275,39 +281,45 @@
         "name": "n_targets_1",
         "axis": "n_targets",
         "value": 1,
-        "final_loss": 0.0235,
-        "min_loss": 0.0235,
+        "final_loss": 0.0195,
+        "min_loss": 0.0195,
         "loss_curve": [
           0.0642,
           0.0368,
           0.0252,
-          0.0235
+          0.0235,
+          0.02,
+          0.0195
         ]
       },
       {
         "name": "n_targets_4",
         "axis": "n_targets",
         "value": 4,
-        "final_loss": 0.0227,
-        "min_loss": 0.0227,
+        "final_loss": 0.0189,
+        "min_loss": 0.0189,
         "loss_curve": [
           0.064,
           0.0361,
           0.0241,
-          0.0227
+          0.0227,
+          0.0196,
+          0.0189
         ]
       },
       {
         "name": "n_targets_8",
         "axis": "n_targets",
         "value": 8,
-        "final_loss": 0.0258,
-        "min_loss": 0.0258,
+        "final_loss": 0.0218,
+        "min_loss": 0.0218,
         "loss_curve": [
           0.0675,
           0.0386,
           0.0273,
-          0.0258
+          0.0258,
+          0.0242,
+          0.0218
         ]
       }
     ]

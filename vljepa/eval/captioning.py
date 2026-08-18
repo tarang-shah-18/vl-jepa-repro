@@ -26,7 +26,7 @@ try:  # prefer nltk for standardized metrics when available
 
     def _nltk_bleu(hyp, refs, max_order=4):
         return nltk.translate.bleu_score.sentence_bleu(
-            [refs], hyp, weights=[1.0 / max_order] * max_order,
+            refs, hyp, weights=[1.0 / max_order] * max_order,
             smoothing_function=nltk.translate.bleu_score.SmoothingFunction().method1,
         )
 except ImportError:

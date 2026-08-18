@@ -135,11 +135,13 @@ def train_one(kind, args):
 
 def evaluate(kind, args, ckpt_dir):
     out = ROOT / "results" / f"{args.dataset}_eval_{kind}.json"
-    sh(["python", "scripts/evaluate.py", "--config",
-        str(args.base_dir / f"{args.dataset}_{kind}.yaml"), "--model-type",
-        kind, "--ckpt-dir", str(ckpt_dir), "--split-dir", str(args.test_dir),
-        "--out", str(out), "--n-targets", str(args.n_targets),
-        "--max-samples", str(args.eval_samples)])
+    cmd = ["python", "scripts/evaluate.py", "--config",
+           str(args.base_dir / f"{args.dataset}_{kind}.yaml"), "--model-type",
+           kind, "--ckpt-dir", str(ckpt_dir), "--split-dir", str(args.test_dir),
+           "--out", str(out), "--n-targets", str(args.n_targets)]
+    if args.eval_samples is not None:
+        cmd.extend(["--max-samples", str(args.eval_samples)])
+    sh(cmd)
     return out
 
 

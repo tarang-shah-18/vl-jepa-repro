@@ -1,18 +1,18 @@
 {
   "recall": {
-    "i2t_r@1": 0.10000000149011612,
-    "i2t_r@5": 0.4000000059604645,
-    "i2t_r@10": 1.0,
-    "t2i_r@1": 0.20000000298023224,
-    "t2i_r@5": 0.30000001192092896,
-    "t2i_r@10": 1.0
+    "i2t_r@1": 0.0078125,
+    "i2t_r@5": 0.0390625,
+    "i2t_r@10": 0.078125,
+    "t2i_r@1": 0.0,
+    "t2i_r@5": 0.0546875,
+    "t2i_r@10": 0.0703125
   },
   "captioning": {
     "bleu4": null,
     "cider": null,
     "meteor": null
   },
-  "n_samples": 10,
+  "n_samples": 128,
   "bleu_samples": 0,
   "example_captions": [
     {
@@ -109,5 +109,5 @@
     }
   ],
   "model_type": "baseline",
-  "n_total": 10
+  "n_total": 128
 }

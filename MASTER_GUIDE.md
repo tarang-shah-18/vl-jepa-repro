@@ -243,7 +243,7 @@ python scripts/run_all.py --dataset flickr30k --base-dir /content/drive/MyDrive/
     --img-size 384 --max-len 64 --n-targets 8
 
 # local CPU validation (synthetic, minutes)
-python scripts/run_all.py --synthetic --steps 20 --ablations n_targets
+python scripts/run_all.py --synthetic --steps 20 --ablations n_targets --ablation-steps 20
 
 # local CPU validation (real tiny images, torchvision CIFAR-100, no HF auth)
 python scripts/run_all.py --dataset cifar100 --steps 24 --batch 8 --img-size 96 \
